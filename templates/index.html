@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Voice Assistant (Groq)</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="assistant-container">
+        <!-- Header Section -->
+        <header class="app-header">
+            <h1>🎙️ Groq AI Voice Assistant</h1>
+            <p>Real-time Speech-to-Text, Groq LLM Processing, and Synthesis Pipeline</p>
+        </header>
+
+        <!-- Main Visualizer & Controller Status -->
+        <main class="interaction-space">
+            <div class="status-card">
+                <span id="status-badge" class="badge idle">Ready</span>
+                <p id="status-text">Click the microphone to begin speaking...</p>
+            </div>
+
+            <!-- Chat Transcript Displays -->
+            <div class="transcript-box">
+                <div class="message-block user-block">
+                    <h3>You Said:</h3>
+                    <div id="user-transcript" class="text-display placeholder-text">
+                        Awaiting your voice input...
+                    </div>
+                </div>
+
+                <div class="message-block grok-block">
+                    <h3>Groq Responded:</h3>
+                    <div id="grok-transcript" class="text-display placeholder-text">
+                        Awaiting Groq processing...
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dynamic Hidden Audio Playback Target Slot -->
+            <div class="audio-player-container">
+                <audio id="audio-playback" controls style="display: none;"></audio>
+            </div>
+        </main>
+
+        <!-- Master Interface Controls Footer -->
+        <footer class="control-panel">
+            <button id="mic-btn" class="control-btn record-btn">
+                <div class="btn-icon"></div>
+                <span id="btn-label">Tap to Speak</span>
+            </button>
+            
+            <button id="reset-btn" class="control-btn reset-btn">
+                <span>🔄 Reset Session</span>
+            </button>
+        </footer>
+    </div>
+
+    <!-- Injecting browser scripts internally from the templates asset folder -->
+    <script src="/templates/scriptcloud.js"></script>
+</body>
+</html>

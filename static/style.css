@@ -1,0 +1,203 @@
+/* --- Base Theme Setup --- */
+:root {
+    --bg-dark: #0f141c;
+    --card-bg: #171f2b;
+    --text-main: #f3f4f6;
+    --text-muted: #9ca3af;
+    --accent-blue: #1d9bf0; /* Classic X/Grok Blue */
+    --accent-green: #00ba7c;
+    --accent-red: #f4212e;
+    --border-color: #2f3336;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+body {
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 20px;
+}
+
+/* --- Container App Card --- */
+.assistant-container {
+    background-color: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    width: 100%;
+    max-width: 650px;
+    padding: 30px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+
+.app-header {
+    text-align: center;
+    margin-bottom: 25px;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 20px;
+}
+
+.app-header h1 {
+    font-size: 1.8rem;
+    font-weight: 700;
+    margin-bottom: 5px;
+}
+
+.app-header p {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+/* --- Status Indicators --- */
+.status-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background-color: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border-color);
+    padding: 12px 16px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+}
+
+.badge {
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: bold;
+    text-transform: uppercase;
+    transition: all 0.3s ease;
+}
+
+.badge.idle { background-color: var(--border-color); color: var(--text-main); }
+.badge.recording { background-color: var(--accent-red); color: white; animation: blink 1.5s infinite; }
+.badge.processing { background-color: var(--accent-blue); color: white; }
+.badge.speaking { background-color: var(--accent-green); color: white; }
+
+#status-text {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+}
+
+/* --- Transcript Displays --- */
+.transcript-box {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+.message-block {
+    background-color: rgba(0, 0, 0, 0.2);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 15px;
+}
+
+.message-block h3 {
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+}
+
+.user-block h3 { color: var(--accent-blue); }
+.grok-block h3 { color: var(--accent-green); }
+
+.text-display {
+    font-size: 1rem;
+    line-height: 1.5;
+    min-height: 40px;
+    white-space: pre-wrap;
+}
+
+.placeholder-text {
+    color: var(--text-muted);
+    font-style: italic;
+    font-size: 0.95rem;
+}
+
+/* --- Controls Section --- */
+.control-panel {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-top: 10px;
+}
+
+.control-btn {
+    border: none;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.record-btn {
+    flex-grow: 2;
+    background-color: var(--accent-blue);
+    color: white;
+    padding: 15px 25px;
+    border-radius: 30px;
+    font-size: 1.05rem;
+    gap: 10px;
+}
+
+.record-btn:hover { background-color: #1a8cd8; transform: translateY(-1px); }
+
+/* Recording Mode Button Mutate */
+.record-btn.active-recording {
+    background-color: var(--accent-red);
+    animation: pulse-border 1.5s infinite;
+}
+.record-btn.active-recording:hover { background-color: #d31c27; }
+
+/* Custom inner dot for mic button */
+.btn-icon {
+    width: 12px;
+    height: 12px;
+    background-color: white;
+    border-radius: 50%;
+    transition: all 0.2s ease;
+}
+.record-btn.active-recording .btn-icon {
+    border-radius: 2px; /* Morph circle to a stop square */
+}
+
+.reset-btn {
+    background-color: transparent;
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
+    padding: 15px 20px;
+    border-radius: 30px;
+    font-size: 0.95rem;
+}
+.reset-btn:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-main);
+    border-color: var(--text-muted);
+}
+
+/* --- System Keyframe Animations --- */
+@keyframes blink {
+    0% { opacity: 1; }
+    50% { opacity: 0.5; }
+    100% { opacity: 1; }
+}
+
+@keyframes pulse-border {
+    0% { box-shadow: 0 0 0 0 rgba(244, 33, 46, 0.4); }
+    70% { box-shadow: 0 0 0 12px rgba(244, 33, 46, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(244, 33, 46, 0); }
+}

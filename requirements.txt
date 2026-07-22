@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+jinja2
+openai
+python-dotenv
+openai-whisper
+gTTS
+groq
+numpy
+python-multipart
+pytest
+httpx
+streamlit
