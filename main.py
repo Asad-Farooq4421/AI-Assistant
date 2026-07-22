@@ -37,17 +37,12 @@ TEMP_AUDIO_DIR = BASE_DIR / "temp_audio"
 for folder in [STATIC_DIR, TEMPLATES_DIR, TEMP_AUDIO_DIR]:
     folder.mkdir(exist_ok=True)
 
-# Mount static directory for CSS files
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-
-# Mount templates directory explicitly so static templates can fetch scriptcloud.js
 app.mount("/templates", StaticFiles(directory=str(TEMPLATES_DIR)), name="templates")
-
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
-# 3. Load Whisper STT Model Locally (using 'tiny' for fast inference speed)
+# 3. Load Whisper STT Model Locally
 whisper_model = None
-
 
 def get_whisper_model():
     """Load the Whisper model on demand so the app can start without preloading it."""
@@ -58,33 +53,27 @@ def get_whisper_model():
         print("--> Whisper STT Loaded successfully!")
     return whisper_model
 
-
 def get_groq_client():
     """Create the Groq client only when the API key is actually available."""
     if not GROQ_API_KEY:
         raise ValueError("CRITICAL ERROR: GROQ_API_KEY is missing from your .env file!")
     return Groq(api_key=GROQ_API_KEY)
 
-# Global State tracker to keep conversation lightweight and resettable
+# Global State tracker
 SYSTEM_PROMPT = {
     "role": "system",
     "content": "You are a concise, smart AI voice assistant. Keep your responses under 2-3 sentences max since they will be read aloud to the user.",
 }
 
-conversation_history = [
-    SYSTEM_PROMPT.copy()
-]
-
+conversation_history = [SYSTEM_PROMPT.copy()]
 
 def reset_conversation_history() -> list[dict[str, str]]:
     return [SYSTEM_PROMPT.copy()]
-
 
 def clear_temp_audio_folder() -> None:
     if TEMP_AUDIO_DIR.exists():
         shutil.rmtree(TEMP_AUDIO_DIR)
     TEMP_AUDIO_DIR.mkdir(exist_ok=True)
-
 
 def read_uploaded_audio_bytes(uploaded_file: UploadFile | None) -> bytes:
     if uploaded_file is None:
@@ -94,7 +83,6 @@ def read_uploaded_audio_bytes(uploaded_file: UploadFile | None) -> bytes:
     if hasattr(uploaded_file, "read"):
         return uploaded_file.read()
     return b""
-
 
 def audio_bytes_to_pcm(audio_bytes: bytes) -> bytes:
     with wave.open(io.BytesIO(audio_bytes), "rb") as wav_file:
@@ -113,7 +101,6 @@ def audio_bytes_to_pcm(audio_bytes: bytes) -> bytes:
         pcm_audio, _ = audioop.ratecv(pcm_audio, sample_width, 1, sample_rate, 16000, None)
 
     return pcm_audio
-
 
 def process_audio_bytes(audio_bytes: bytes, history: list[dict[str, str]]) -> dict[str, object]:
     input_audio_path = TEMP_AUDIO_DIR / "user_input.wav"
@@ -167,23 +154,43 @@ def process_audio_bytes(audio_bytes: bytes, history: list[dict[str, str]]) -> di
         "audio_url": "/api/stream-response",
     }
 
-
 def build_audio_player_html(audio_bytes: bytes | None) -> str:
     if not audio_bytes:
         return '<audio id="audio-playback" controls style="display: none;"></audio>'
     audio_b64 = base64.b64encode(audio_bytes).decode("ascii")
     return (
-        '<audio id="audio-playback" controls autoplay>'
+        '<audio id="audio-playback" controls autoplay style="width: 100%; margin-top: 10px;">'
         f'<source src="data:audio/mp3;base64,{audio_b64}" type="audio/mp3">'
         "</audio>"
     )
 
-
-def build_shell_html(status: str, status_text: str, user_text: str, groq_text: str, audio_bytes: bytes | None) -> str:
-    user_class = "text-display" if user_text else "text-display placeholder-text"
-    groq_class = "text-display" if groq_text else "text-display placeholder-text"
-    user_value = html.escape(user_text or "Awaiting your voice input...")
-    groq_value = html.escape(groq_text or "Awaiting Groq processing...")
+def build_shell_html(status: str, status_text: str, chat_history: list[dict[str, str]], audio_bytes: bytes | None) -> str:
+    messages_html = ""
+    if not chat_history:
+        messages_html = """
+        <div class="message-block user-block">
+            <h3>You Said:</h3>
+            <div class="text-display placeholder-text">Awaiting your voice input...</div>
+        </div>
+        <div class="message-block grok-block">
+            <h3>Groq Responded:</h3>
+            <div class="text-display placeholder-text">Awaiting Groq processing...</div>
+        </div>
+        """
+    else:
+        for turn in chat_history:
+            u_val = html.escape(turn.get("user", ""))
+            g_val = html.escape(turn.get("groq", ""))
+            messages_html += f"""
+            <div class="message-block user-block" style="margin-bottom: 12px;">
+                <h3>You Said:</h3>
+                <div class="text-display">{u_val}</div>
+            </div>
+            <div class="message-block grok-block" style="margin-bottom: 20px;">
+                <h3>Groq Responded:</h3>
+                <div class="text-display">{g_val}</div>
+            </div>
+            """
 
     return textwrap.dedent(f"""
     <div class="assistant-container">
@@ -198,16 +205,8 @@ def build_shell_html(status: str, status_text: str, user_text: str, groq_text: s
                 <p id="status-text">{html.escape(status_text)}</p>
             </div>
 
-            <div class="transcript-box">
-                <div class="message-block user-block">
-                    <h3>You Said:</h3>
-                    <div id="user-transcript" class="{user_class}">{user_value}</div>
-                </div>
-
-                <div class="message-block grok-block">
-                    <h3>Groq Responded:</h3>
-                    <div id="grok-transcript" class="{groq_class}">{groq_value}</div>
-                </div>
+            <div class="transcript-box" id="transcript-scrollbox">
+                {messages_html}
             </div>
 
             <div class="audio-player-container">
@@ -215,25 +214,28 @@ def build_shell_html(status: str, status_text: str, user_text: str, groq_text: s
             </div>
         </main>
     </div>
+    <script>
+        const box = document.getElementById('transcript-scrollbox');
+        if (box) box.scrollTop = box.scrollHeight;
+    </script>
     """).strip()
 
-
-def build_streamlit_page(status: str, status_text: str, user_text: str, groq_text: str, audio_bytes: bytes | None) -> str:
+def build_streamlit_page(status: str, status_text: str, chat_history: list[dict[str, str]], audio_bytes: bytes | None) -> str:
     css_path = STATIC_DIR / "style.css"
     css = css_path.read_text(encoding="utf-8") if css_path.exists() else ""
 
-    page_css = textwrap.dedent("""
+    responsive_css = textwrap.dedent("""
     body {
         margin: 0;
         background: #0f141c;
         color: #f3f4f6;
-        overflow: hidden;
+        overflow-x: hidden;
     }
 
     .page-shell {
         background: #0f141c;
         min-height: 100vh;
-        padding: 24px 20px 16px;
+        padding: 10px;
         display: flex;
         justify-content: center;
         box-sizing: border-box;
@@ -241,20 +243,32 @@ def build_streamlit_page(status: str, status_text: str, user_text: str, groq_tex
 
     .page-shell .assistant-container {
         width: 100%;
-        max-width: 650px;
+        max-width: 850px;
+        margin: 0 auto;
     }
 
-    .page-shell .assistant-container,
-    .page-shell .assistant-container * {
-        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    .transcript-box {
+        max-height: 380px;
+        overflow-y: auto;
+        padding-right: 8px;
     }
 
-    .page-shell .assistant-container audio {
-        width: 100%;
+    .transcript-box::-webkit-scrollbar {
+        width: 6px;
+    }
+    .transcript-box::-webkit-scrollbar-thumb {
+        background: #2f3336;
+        border-radius: 4px;
     }
 
-    .page-shell .assistant-container .audio-player-container {
-        min-height: 44px;
+    @media (max-width: 768px) {
+        .page-shell .assistant-container {
+            max-width: 100%;
+            padding: 10px;
+        }
+        .transcript-box {
+            max-height: 280px;
+        }
     }
     """).strip()
 
@@ -265,24 +279,22 @@ def build_streamlit_page(status: str, status_text: str, user_text: str, groq_tex
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <style>{css}</style>
-        <style>{page_css}</style>
+        <style>{responsive_css}</style>
     </head>
     <body>
         <div class="page-shell">
-            {build_shell_html(status, status_text, user_text, groq_text, audio_bytes)}
+            {build_shell_html(status, status_text, chat_history, audio_bytes)}
         </div>
     </body>
     </html>
     """).strip()
 
-
-def render_streamlit_page(status: str, status_text: str, user_text: str, groq_text: str, audio_bytes: bytes | None) -> None:
+def render_streamlit_page(status: str, status_text: str, chat_history: list[dict[str, str]], audio_bytes: bytes | None) -> None:
     components.html(
-        build_streamlit_page(status, status_text, user_text, groq_text, audio_bytes),
-        height=560,
+        build_streamlit_page(status, status_text, chat_history, audio_bytes),
+        height=720,
         scrolling=False,
     )
-
 
 def inject_streamlit_styles() -> None:
     streamlit_css = textwrap.dedent("""
@@ -301,19 +313,15 @@ def inject_streamlit_styles() -> None:
         }
 
         div.block-container {
-            max-width: 650px;
-            padding-top: 2rem;
-            padding-bottom: 2rem;
-        }
-
-        div[data-testid="stAudioInput"] {
-            width: 100%;
+            max-width: 850px !important;
+            padding-top: 1rem;
+            padding-bottom: 1rem;
         }
 
         div[data-testid="stAudioInput"] button,
         div[data-testid="stButton"] button {
             border-radius: 30px !important;
-            min-height: 56px;
+            min-height: 50px;
             font-weight: 600;
         }
 
@@ -348,21 +356,18 @@ def inject_streamlit_styles() -> None:
 
     st.markdown(streamlit_css, unsafe_allow_html=True)
 
-
 def run_streamlit_app() -> None:
     st.set_page_config(page_title="AI Voice Assistant (Groq)", page_icon="🎙️", layout="centered")
     inject_streamlit_styles()
 
     if "conversation_history" not in st.session_state:
         st.session_state.conversation_history = reset_conversation_history()
+    if "chat_display_history" not in st.session_state:
+        st.session_state.chat_display_history = []
     if "status" not in st.session_state:
         st.session_state.status = "idle"
     if "status_text" not in st.session_state:
         st.session_state.status_text = "Click the microphone to begin speaking..."
-    if "user_text" not in st.session_state:
-        st.session_state.user_text = ""
-    if "groq_text" not in st.session_state:
-        st.session_state.groq_text = ""
     if "audio_bytes" not in st.session_state:
         st.session_state.audio_bytes = None
     if "last_audio_hash" not in st.session_state:
@@ -371,8 +376,7 @@ def run_streamlit_app() -> None:
     render_streamlit_page(
         st.session_state.status,
         st.session_state.status_text,
-        st.session_state.user_text,
-        st.session_state.groq_text,
+        st.session_state.chat_display_history,
         st.session_state.audio_bytes,
     )
 
@@ -384,10 +388,9 @@ def run_streamlit_app() -> None:
     with control_col_2:
         if st.button("🔄 Reset Session", use_container_width=True):
             st.session_state.conversation_history = reset_conversation_history()
+            st.session_state.chat_display_history = []
             st.session_state.status = "idle"
             st.session_state.status_text = "Session reset complete. Storage memory cleared."
-            st.session_state.user_text = ""
-            st.session_state.groq_text = ""
             st.session_state.audio_bytes = None
             st.session_state.last_audio_hash = ""
             clear_temp_audio_folder()
@@ -403,16 +406,19 @@ def run_streamlit_app() -> None:
                 st.session_state.status_text = "Processing your voice entry..."
                 try:
                     result = process_audio_bytes(audio_bytes, st.session_state.conversation_history)
-                    st.session_state.user_text = str(result["user_text"])
-                    st.session_state.groq_text = str(result["groq_text"])
-                    st.session_state.audio_bytes = result["audio_bytes"]  # type: ignore[assignment]
+                    
+                    st.session_state.chat_display_history.append({
+                        "user": str(result["user_text"]),
+                        "groq": str(result["groq_text"])
+                    })
+                    
+                    st.session_state.audio_bytes = result["audio_bytes"]
                     st.session_state.status = "speaking"
                     st.session_state.status_text = "Groq is speaking..."
                     st.rerun()
                 except Exception as exc:
                     st.session_state.status = "idle"
                     st.session_state.status_text = f"Pipeline failure occurred: {exc}"
-
 
 def get_available_port(start_port: int = 8000, host: str = "127.0.0.1") -> int:
     """Return the first free port at or above the requested port."""
@@ -434,30 +440,19 @@ async def serve_index(request: Request):
     """Serves the main HTML User Interface."""
     return templates.TemplateResponse("index.html", {"request": request})
 
-
 @app.post("/api/clear-state")
 async def clear_state():
     """Resets the speech/listen state and session history cleanly."""
     global conversation_history
-    conversation_history = [
-        {"role": "system", "content": "You are a concise, smart AI voice assistant. Keep your responses under 2-3 sentences max since they will be read aloud to the user."}
-    ]
-    # Purge any remaining temporary audio files from the cache folder
+    conversation_history = [SYSTEM_PROMPT.copy()]
     if TEMP_AUDIO_DIR.exists():
         shutil.rmtree(TEMP_AUDIO_DIR)
         TEMP_AUDIO_DIR.mkdir(exist_ok=True)
     return {"status": "success", "message": "State and conversation memory reset successfully."}
 
-
 @app.post("/api/process-audio")
 async def process_audio(file: UploadFile = File(...)):
-    """
-    Core Pipeline Logic:
-    1. Receives audio blob from index.html (Listen)
-    2. Runs Local Whisper Transcription (STT)
-    3. Sends text payload to Groq Cloud API
-    4. Generates response audio file via gTTS (Speak)
-    """
+    """Core Pipeline Logic"""
     try:
         audio_bytes = await file.read()
         result = process_audio_bytes(audio_bytes, conversation_history)
@@ -466,10 +461,8 @@ async def process_audio(file: UploadFile = File(...)):
             "groq_text": result["groq_text"],
             "audio_url": result["audio_url"],
         }
-
     except Exception as e:
         return {"error": f"Pipeline failure occurred: {str(e)}"}
-
 
 @app.get("/api/stream-response")
 async def stream_response():
@@ -479,5 +472,5 @@ async def stream_response():
         return FileResponse(output_audio_path, media_type="audio/mp3")
     return {"error": "Audio track not found or state cleared prematurely."}
 
-if __name__ == "__main__":
-    run_streamlit_app()
+# Direct invocation for Streamlit Community Cloud execution
+run_streamlit_app()
