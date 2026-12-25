@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Voice assistant</title>
+  <meta name="description" content="Speak or type to set timers, do sums, convert units, check the time and remember things.">
+  <meta name="theme-color" content="#14100d">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/onest.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <p class="name">Voice assistant</p>
+    <button id="clear" hidden>Start again</button>
+    <button id="mute" hidden>Mute</button>
+    <button id="about">About</button>
+  </header>
+
+  <main id="scroll" tabindex="-1">
+    <section class="start" id="start">
+      <div class="intro">
+        <h1>Say it or type it</h1>
+        <p id="promise">A small helper for timers, sums, unit conversions, the time anywhere, and things you want remembered.</p>
+        <h2 id="try-title">Try one of these</h2>
+        <div class="ideas" id="ideas" role="group" aria-labelledby="try-title"></div>
+      </div>
+      <section class="example" id="example" aria-labelledby="example-title">
+        <h2 id="example-title">An example conversation</h2>
+        <div id="example-turns"></div>
+      </section>
+      <section class="example" id="steps" aria-labelledby="steps-title" hidden>
+        <h2 id="steps-title">What happens when you speak</h2>
+        <ol>
+          <li>Your recording goes to this app's server, where Whisper turns it into text.</li>
+          <li>Groq's language model writes a short reply.</li>
+          <li>Google's voice service reads the reply aloud.</li>
+        </ol>
+      </section>
+    </section>
+    <div class="talk" id="talk" role="log" aria-live="polite" aria-label="Conversation"></div>
+  </main>
+
+  <section class="dock" aria-label="Speak or type">
+    <ul class="timers" id="timers" aria-label="Timers" hidden></ul>
+    <canvas id="wave" aria-hidden="true"></canvas>
+    <p class="state" id="state" role="status">Loading</p>
+    <form id="form">
+      <button type="button" id="speak" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="mic" d="M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3ZM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/><path class="square" d="M7 7h10v10H7z"/></svg>
+        <span id="speak-label">Speak</span>
+      </button>
+      <div class="field">
+        <label for="message" class="unseen">Your message</label>
+        <input id="message" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Type here">
+        <button id="send">Send</button>
+      </div>
+    </form>
+    <p class="note" id="note">Answers come from simple rules, not an AI language model.</p>
+  </section>
+
+  <dialog id="panel" aria-labelledby="panel-title">
+    <h2 id="panel-title">About this page</h2>
+    <div id="about-simple">
+      <h3>Answers</h3>
+      <p>This version runs in your browser. It looks for words it knows and works out each answer with ordinary code. It is not an AI language model, so it cannot chat about just anything.</p>
+      <h3>Microphone</h3>
+      <p>Your browser turns your speech into text. Chrome may send the sound to Google to do this, and other browsers may use their own maker's service. If you would rather not, type instead.</p>
+    </div>
+    <div id="about-full" hidden>
+      <h3>Answers</h3>
+      <p>Your messages are answered by a language model on Groq, so they are sent there. It can be wrong. The time and timers are handled in your browser.</p>
+      <h3>Microphone</h3>
+      <p>Recordings go to this app's server and are not saved. Replies are sent to Google's voice service to be read aloud.</p>
+    </div>
+    <h3>Timers</h3>
+    <p>Keep this page open. A timer rings for up to a minute, even when the voice is off.</p>
+    <h3>Memory</h3>
+    <p id="memory-note">What you say is kept only while this page is open. Closing or reloading it clears everything.</p>
+    <p><a href="https://github.com/Asad-Farooq4421/AI-Assistant">See the code on GitHub</a></p>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+
+  <noscript><p class="note">This page needs JavaScript to work.</p></noscript>
+  <script src="app.js" type="module"></script>
+</body>
+</html>
