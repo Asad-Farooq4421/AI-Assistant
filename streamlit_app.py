@@ -19,7 +19,7 @@ import streamlit.components.v1 as components
 # Load environment variables
 load_dotenv()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 
 # Setup Directories
 BASE_DIR = Path(__file__).resolve().parent
@@ -109,7 +109,8 @@ def process_audio_bytes(audio_bytes: bytes, history: list[dict[str, str]]) -> di
             model=GROQ_MODEL,
             messages=history,
             temperature=0.7,
-            max_tokens=250,
+            max_completion_tokens=1024,  # includes the model's hidden thinking, replies stay short
+            **({"reasoning_effort": "low"} if GROQ_MODEL.startswith("openai/gpt-oss") else {}),
         )
         groq_response_text = completion.choices[0].message.content.strip()
         if not groq_response_text:
